@@ -2,8 +2,6 @@
 
 Чат-ассистент для управления задачами с multi-agent оркестрацией (LangGraph), локальной RAG-базой методологий продуктивности и поддержкой cloud/local LLM.
 
-**Рекомендуемое имя репозитория:** `ai-task-assistant`
-
 ---
 
 ## Содержание
@@ -20,41 +18,13 @@
 
 ### GitHub
 
-```bash
-git init
-git add .
-git commit -m "Initial commit: AI Task Assistant MVP"
-git branch -M main
-git remote add origin https://github.com/<username>/ai-task-assistant.git
-git push -u origin main
-```
-
-Перед push убедитесь, что в репозиторий не попадают:
-
-- `.env` (секреты)
-- `backend/data/` (`app.db`, `kb_ingest_state.json`)
-- `node_modules/`, `.venv/`, кэши
-
-Шаблон переменных окружения — в `.env.example`.
-
-### Архив (альтернатива)
-
-Если сдача идёт архивом:
-
-```bash
-# Windows PowerShell — исключить runtime-артефакты
-Compress-Archive -Path backend,frontend,knowledge_base,infra,docker-compose.yml,.env.example,.gitignore,README.md -DestinationPath ai-task-assistant.zip
-```
-
-В архив **не включать**: `.env`, `backend/data/`, `node_modules/`, `.venv/`.
-
----
+https://github.com/VladislavRomanichenko/ai-task-assistant
 
 ## 2. Запуск
 
 ### Требования
 
-- Docker Desktop (рекомендуется)
+- Docker
 - NVIDIA GPU + драйвер (опционально, для ускорения Ollama)
 - 8+ GB RAM (для локальной модели `llama3.1:8b`)
 
@@ -126,7 +96,7 @@ ollama pull llama3.1:8b
 |-------|------------|-------------------|
 | **Local** (по умолчанию) | `LLM_MODE=local`, `LLM_LOCAL_*` | Локальная разработка, приватность |
 | **Cloud API** | `LLM_MODE=api`, `LLM_API_KEY`, `LLM_API_MODEL` | Продакшен / лучшее качество NLU |
-| **Fallback** | `LLM_ENABLE_FALLBACK=true` | Cloud падает → переключение на local |
+| **Fallback** | `LLM_ENABLE_FALLBACK=true` | Cloud падает - переключение на local |
 
 ### API
 
@@ -217,7 +187,7 @@ flowchart TD
 | **date_parser** | Нормализация относительных дат («завтра», «в пятницу вечером») через `normalize_datetime_tool`. |
 | **target_resolver** | Поиск задачи для update/delete: позиция, память сессии, semantic search, LLM ranker. |
 | **task** | Исполнение CRUD. Команда генерируется LLM (`TaskAgentCommand`), выполнение — детерминированное. |
-| **knowledge** | LLM формирует retrieval query → `retrieve_knowledge_tool` → чанки + источники. |
+| **knowledge** | LLM формирует retrieval query - `retrieve_knowledge_tool` - чанки + источники. |
 | **planning** | План дня/недели, применение методологий (Eisenhower, GTD и др.). |
 | **critic** | Проверка качества: CJK, пустой patch, missing task_id, low confidence. |
 | **human_loop** | Решение об уточняющем вопросе; формирование clarification message. |
@@ -228,7 +198,7 @@ flowchart TD
 
 | Tool | Назначение |
 |------|------------|
-| `normalize_datetime_tool` | Относительные даты → ISO 8601 (детерминированный парсер + LLM fallback) |
+| `normalize_datetime_tool` | Относительные даты - ISO 8601 (детерминированный парсер + LLM fallback) |
 | `search_tasks_tool` | Semantic search задач по title |
 | `retrieve_knowledge_tool` | Top-k retrieval из Qdrant |
 
@@ -367,7 +337,7 @@ sequenceDiagram
    NLU, маршрутизация, генерация команд и ответов идут через LLM. Это даёт гибкость при естественных формулировках («перенеси первую», «что важного сегодня») без разрастания экспертной системы.
 
 2. **LangGraph как оркестратор.**  
-   Граф явно описывает пайплайн: NLU → date → target → agent → critic → response. Состояние (`AgentState`) типизировано через Pydantic. Узлы можно тестировать и расширять независимо.
+   Граф явно описывает пайплайн: NLU - date - target - agent - critic - response. Состояние (`AgentState`) типизировано через Pydantic. Узлы можно тестировать и расширять независимо.
 
 3. **Гибрид LLM + детерминизм.**  
    LLM принимает решения там, где нужна интерпретация текста. Детерминированная логика — там, где нужна надёжность: парсинг русских относительных дат, CJK-guard, fallback-тексты планов, валидация patch.
@@ -382,7 +352,7 @@ sequenceDiagram
    Один контракт для Ollama и OpenAI-compatible API. Fallback при недоступности cloud.
 
 7. **Docker Compose.**  
-   Backend, frontend, Qdrant и Ollama (с GPU) поднимаются одной командой. Volumes для hot-reload на Windows.
+   Backend, frontend, Qdrant и Ollama (с GPU) поднимаются одной командой.
 
 ---
 
@@ -420,7 +390,7 @@ sequenceDiagram
 
 1. При старте backend читает все `*.md`.
 2. Текст режется на чанки (~450 символов, по абзацам).
-3. Эмбеддинги: `sentence-transformers/all-MiniLM-L6-v2` (384 dim).
+3. Эмбеддинги: `sentence-transformers/all-MiniLM-L6-v2`.
 4. Векторы upsert в Qdrant с payload: `source`, `methodology`, `text`, `chunkIndex`.
 5. Fingerprint (hash файлов + модель + chunk_size) сохраняется в `kb_ingest_state.json` — повторный ingest только при изменении KB.
 
@@ -443,7 +413,7 @@ sequenceDiagram
 ### Что сделали бы по-другому при большем времени?
 
 1. **Автотесты** — unit-тесты на date parser, target resolver, critic; integration-тесты на ключевые диалоги из раздела 4.
-2. **Observability** — LangSmith / OpenTelemetry tracing по узлам графа, метрики latency и token usage.
+2. **Observability** — LangSmith / LangFuse / OpenTelemetry tracing по узлам графа, метрики latency и token usage.
 3. **Streaming UX** — полноценный SSE/streaming ответов в frontend (backend уже имеет `run_stream`).
 4. **Улучшение RAG** — hybrid search (BM25 + vector), reranker, chunk overlap, metadata filters по methodology.
 5. **Multi-user auth** — сейчас `userId` передаётся клиентом; нужна аутентификация и изоляция данных.
@@ -455,18 +425,7 @@ sequenceDiagram
 
 ### Сколько часов ушло на задачу?
 
-**≈ 95 часов** (оценка автора)
-
-| Этап | Часы |
-|------|------|
-| Проектирование и дизайн-документ | ~8 |
-| Backend: API, модели, SQLite | ~12 |
-| LangGraph: агенты, state, tools, prompts | ~25 |
-| RAG: ingest, Qdrant, knowledge base | ~10 |
-| Frontend: чат, задачи, сессии | ~15 |
-| Docker, Ollama GPU, инфра | ~8 |
-| Отладка NLU, дат, RAG, critic | ~12 |
-| Рефакторинг (LLM-first, split graph.py) | ~5 |
+Часов 8-10 по таймтрекеру
 
 ---
 
@@ -482,7 +441,3 @@ sequenceDiagram
 ├── .env.example
 └── README.md
 ```
-
-## Лицензия
-
-MIT (или уточните при публикации репозитория).
